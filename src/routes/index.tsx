@@ -30,9 +30,9 @@ export const Route = createFileRoute("/")({
   component: Index,
   head: () => ({
     meta: [
-      { title: "C(caneca)ffee | Café da manhã e brunch em Santo André, SP" },
+      { title: "Coffee | Café da manhã e brunch em Santo André, SP" },
       { name: "description", content: "Café especial, brunch e torra artesanal em Santo André, São Paulo. Peça pelo WhatsApp e retire sem fila." },
-      { property: "og:title", content: "C(caneca)ffee | Café da manhã e brunch em Santo André" },
+      { property: "og:title", content: "Coffee | Café da manhã e brunch em Santo André" },
       { property: "og:description", content: "Café especial, brunch e torra artesanal em Santo André, São Paulo." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

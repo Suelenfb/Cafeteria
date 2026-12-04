@@ -1,3 +1,4 @@
+
 # Coffee
 
 Página em React + TypeScript (TanStack Start, Tailwind v4).
@@ -27,3 +28,6 @@ O build usa o preset `vercel` do Nitro e gera `.vercel/output`, que a Vercel pub
 - Fundo das seções do bloco institucional alterna sozinho (claro, bege, claro...), sem depender de flag por bloco.
 - Config: `vite.config.ts` é o único arquivo de configuração do Vite e já está com o preset `vercel`.
 - Assets otimizados: `coffee_hero_cfee_mug.mp4` (1280x720, 0,4 MB) e os dois logos (400 px de largura, 29 KB cada).
+=======
+# Cafeteria
+Site profissionalmente para cafeteria 
