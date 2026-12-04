@@ -30,4 +30,4 @@ O build usa o preset `vercel` do Nitro e gera `.vercel/output`, que a Vercel pub
 - Assets otimizados: `coffee_hero_cfee_mug.mp4` (1280x720, 0,4 MB) e os dois logos (400 px de largura, 29 KB cada).
 =======
 # Cafeteria
-Site profissionalmente para cafeteria 
+Site profissional para cafeteria 
