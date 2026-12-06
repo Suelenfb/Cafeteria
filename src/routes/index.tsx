@@ -42,7 +42,7 @@ export const Route = createFileRoute("/")({
 });
 
 const blocos = [
-  { inverso: true, titulo: <>Do grão <span className="text-accent">à xícara</span>, tudo acontece aqui!</>, img: "1497935586351-b67a49e012bf", alt: "Espresso com grãos e café moído sobre tábua de madeira", textos: [<>O <Marca /> é uma empresa especializada em café de alta qualidade, cafeteria, torrefação e moagem artesanal, criada para proporcionar uma experiência completa ao consumidor.</>] },
+  { id: "do-grao-a-xicara", inverso: true, titulo: <>Do grão <span className="text-accent">à xícara</span>, tudo acontece aqui!</>, img: "1497935586351-b67a49e012bf", alt: "Espresso com grãos e café moído sobre tábua de madeira", textos: [<>O <Marca /> é uma empresa especializada em café de alta qualidade, cafeteria, torrefação e moagem artesanal, criada para proporcionar uma experiência completa ao consumidor.</>] },
   { id: "essencia-da-marca", titulo: <>O que é o <Marca /></>, img: "1447933601403-0c6688de566e", alt: "Grãos de café torrados", textos: [<>A marca nasceu com a proposta de aproximar as pessoas do verdadeiro café especial, valorizando a origem dos grãos, a torra adequada, a moagem correta, o preparo preciso, o atendimento humanizado, um ambiente acolhedor e a construção de relacionamentos duradouros com seus clientes.</>, <>Mais do que vender café, o <Marca /> oferece uma experiência sensorial que desperta memórias, promove encontros e cria vínculos emocionais. Do primeiro grão escolhido ao sorriso de quem atende, cada detalhe conta — e é isso que transforma uma simples pausa para o café em uma verdadeira experiência <Marca />.</>] },
   { inverso: true, titulo: "A história da marca", img: "1442512595331-e89e73853f31", alt: "Café coado sendo preparado no balcão", textos: [<>Inspirada pela tradição familiar, pelo respeito ao café brasileiro e pelo apoio aos pequenos produtores, o <Marca /> une a história cafeeira do nosso país ao trabalho dos nossos antepassados, que nos dias atuais remete a momentos de afetividade, símbolo de cuidado e acolhimento.</>, <>Ao harmonizar a essência do preparo artesanal com a eficiência da tecnologia, unimos tradição e inovação sem perder nossas raízes.</>], citacao: "Nosso propósito: transformar cada café em uma experiência memorável, oferecendo produtos de excelência, atendimento humanizado e ambientes pensados para o seu bem-estar e para a celebração da cultura do café." },
   { titulo: "Nosso propósito e missão", textos: [<>Existimos para transformar o momento do café em uma experiência memorável. Nossa missão é oferecer cafés e alimentos de alta qualidade, preparados com rigor técnico, hospitalidade e conforto, promovendo o desenvolvimento sustentável de franqueados, colaboradores, fornecedores e da comunidade.</>] },
@@ -93,34 +93,76 @@ function Index() {
   const trilho = useRef<HTMLDivElement>(null);
   const rolar = (dir: number) => trilho.current?.scrollBy({ left: dir * 340, behavior: "smooth" });
 
-  // O vídeo só começa a carregar depois que a página terminou de carregar (até lá aparece o poster),
-  // e não carrega para quem pediu menos movimento ou economia de dados.
-  const [videoPronto, setVideoPronto] = useState(false);
+  // Quem pediu menos movimento ou economia de dados vê só o poster.
+  const [semMovimento, setSemMovimento] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const conexao = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     const reduzMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduzMovimento || conexao?.saveData) return undefined;
-    const iniciar = () => setVideoPronto(true);
-    if (document.readyState === "complete") {
-      iniciar();
-      return undefined;
-    }
-    window.addEventListener("load", iniciar, { once: true });
-    return () => window.removeEventListener("load", iniciar);
+    if (reduzMovimento || conexao?.saveData) setSemMovimento(true);
   }, []);
 
-  // Fora da tela o vídeo pausa: poupa CPU e bateria enquanto a pessoa lê o resto da página.
+  // Toca sozinho em Android, iOS e PC. Sai da tela: pausa. Volta: retoma de onde parou
+  // (nunca mexe no currentTime, então o começo do vídeo fica intacto).
   useEffect(() => {
     const video = videoRef.current;
-    if (!videoPronto || !video) return undefined;
-    const observador = new IntersectionObserver(([entrada]) => {
-      if (entrada?.isIntersecting) void video.play().catch(() => undefined);
-      else video.pause();
-    });
+    if (!video) return undefined;
+    if (semMovimento) {
+      video.pause();
+      return undefined;
+    }
+
+    // iOS e Android só deixam tocar sozinho se estiver mudo. O React nem sempre escreve "muted" no HTML.
+    video.muted = true;
+    video.defaultMuted = true;
+    video.setAttribute("muted", "");
+    video.setAttribute("playsinline", "");
+    video.setAttribute("webkit-playsinline", "");
+
+    // Começa como "na tela": o hero é a primeira coisa da página, então o começo do vídeo nunca é cortado.
+    let naTela = true;
+    const tocar = () => {
+      if (!naTela || !video.paused) return;
+      void video.play().catch(() => {
+        video.pause();
+      });
+    };
+    tocar();
+
+    // Pausa quando sai da área visível e retoma quando volta à tela.
+    const observador = new IntersectionObserver(
+      ([entrada]) => {
+        naTela = Boolean(entrada?.isIntersecting);
+        if (naTela) tocar();
+        else video.pause();
+      },
+      { threshold: 0.1 },
+    );
     observador.observe(video);
-    return () => observador.disconnect();
-  }, [videoPronto]);
+
+    // Terminou de carregar, ou voltou para a aba/app: tenta de novo.
+    const aoVoltar = () => {
+      if (document.visibilityState === "visible") tocar();
+    };
+    video.addEventListener("canplay", tocar);
+    document.addEventListener("visibilitychange", aoVoltar);
+
+    // Plano B: se o aparelho bloqueou (ex.: iPhone em Modo de Pouca Energia), o primeiro toque libera.
+    const gestos = ["touchend", "pointerdown", "click", "keydown"] as const;
+    const limparGestos = () => gestos.forEach((g) => window.removeEventListener(g, liberar));
+    function liberar() {
+      tocar();
+      limparGestos();
+    }
+    gestos.forEach((g) => window.addEventListener(g, liberar, { passive: true }));
+
+    return () => {
+      observador.disconnect();
+      video.removeEventListener("canplay", tocar);
+      document.removeEventListener("visibilitychange", aoVoltar);
+      limparGestos();
+    };
+  }, [semMovimento]);
 
   return (
     <div className="bg-background font-sans text-foreground">
@@ -152,13 +194,15 @@ function Index() {
           <div className="relative aspect-video w-full lg:absolute lg:inset-y-0 lg:right-0 lg:aspect-auto lg:w-[55%]">
             <video
               ref={videoRef}
-              src={videoPronto ? heroVideo : undefined}
+              src={semMovimento ? undefined : heroVideo}
               poster={heroPoster}
-              autoPlay
               muted
               loop
               playsInline
-              preload="none"
+              preload="auto"
+              controls={false}
+              disablePictureInPicture
+              disableRemotePlayback
               aria-hidden="true"
               tabIndex={-1}
               className="size-full object-cover object-center"
@@ -202,12 +246,12 @@ function Index() {
             <Titulo apoio="Um café de bairro pra chamar de seu, aberto pra manhã de todo dia.">Por que passar no <Marca /></Titulo>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {beneficios.map(({ Icone, t, d }, idx) => (
-            <article key={idx} className="rounded-2xl border border-border bg-card p-6">
-              <span className="inline-flex rounded-full bg-secondary p-3 text-primary"><Icone className="size-6" /></span>
-              <h3 className="mt-4 text-lg font-bold">{t}</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{d}</p>
-            </article>
-           ))}
+                <article key={idx} className="rounded-2xl border border-border bg-card p-6">
+                  <span className="inline-flex rounded-full bg-secondary p-3 text-primary"><Icone className="size-6" /></span>
+                  <h3 className="mt-4 text-lg font-bold">{t}</h3>
+                  <p className="mt-2 text-sm text-muted-foreground">{d}</p>
+                </article>
+              ))}
             </div>
           </div>
         </section>
